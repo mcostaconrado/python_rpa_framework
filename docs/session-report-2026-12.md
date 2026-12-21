@@ -2,7 +2,9 @@
 
 **Period:** 18–21 December 2026
 **Scope:** `Python_rpa_framework` (the framework) and `python_rpa_core` (the queue/log package it uses).
-`Python_WhatsApp_Sender` was not changed.
+`Python_WhatsApp_Sender` was not changed; it will be migrated later.
+`python_rpa_core` has its own shorter report (`docs/session-report-2026-12.md` in that repository),
+covering only its changes and its API.
 
 **Result:** 13 of 14 items fixed, 1 kept on purpose (item 6). A pytest suite with 88 tests now protects
 the changes. One action is pending outside the code: installing *ODBC Driver 18 for SQL Server*.
@@ -167,7 +169,7 @@ in the file's comments. Verified by installing into a brand-new virtual environm
 - `Queue.add_item(..., skip_if_reference_exists=True)` is the equivalent of Orchestrator's
   *Enforce unique references*: the check and the insert are one SQL statement, so running the dispatcher twice,
   or two dispatchers at once, never duplicates an item.
-- The old WhatsApp-specific script and the `tests\` folder were removed.
+- The old WhatsApp-specific script was removed (`tests\` now holds the pytest suite, see section 3).
 
 **Files:** `dispatcher.py` (new), `rpa_core/queue.py`, `framework/logger.py`; removed `tests/dispatcher.py`.
 
@@ -206,11 +208,15 @@ Database tests refuse to run on a queue whose name doesn't start with `TEST_`, a
 
 1. Install **ODBC Driver 18 for SQL Server**, set `SQL_DRIVER=ODBC Driver 18 for SQL Server` in `.env`,
    then run `pytest --run-browser --run-db` and the benchmark again.
-2. `Python_WhatsApp_Sender` still uses the old `main.py`, so it still has the duplicate-message issue (item 4),
-   and it keeps the browser in `config`. Migrating it to this framework is recommended.
+2. **Planned for later:** migrate `Python_WhatsApp_Sender` to this framework. Until then it still uses the old
+   `main.py`, so it still has the duplicate-message issue (item 4) and keeps the browser in `config`.
 3. Optional: create a project `.venv` and install `requirements-dev.txt` to run the tests locally.
-4. Optional: push both repositories to a private remote (e.g. GitHub), so the code isn't only on this computer.
 
-**Done at the end of the session:** Git for Windows 2.56.1 was installed (per user), and both projects are
-now git repositories with a first commit. The author identity is set only inside these two repositories,
-as personal projects. `.env`, `Resources/`, `logs/` and the caches are excluded.
+**Done at the end of the session:**
+- Git for Windows 2.56.1 was installed (per user). The author identity is set only inside these two
+  repositories, as personal projects.
+- Both projects were pushed to **private** GitHub repositories:
+  `github.com/mcostaconrado/python_rpa_framework` and `github.com/mcostaconrado/python_rpa_core`.
+  `.env`, `Resources/`, `logs/`, `screenshots/` and the caches are excluded.
+- To set up on another computer, clone both into the same parent folder (`requirements.txt` uses
+  `-e ../python_rpa_core`), copy `.env.example` to `.env`, fill it in, then `pip install -r requirements-dev.txt`.
