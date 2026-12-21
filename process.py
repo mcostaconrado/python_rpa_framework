@@ -1,26 +1,24 @@
+"""Equivalent to Process.xaml: the work for ONE queue item."""
 import logging
 
-from rpa_core import QueueItem
-from framework.app_context import AppContext
-from framework.exceptions import BusinessRuleException
+from framework_core import AppContext, BusinessRuleException, QueueItem  # noqa: F401
 
 log = logging.getLogger(__name__)
 
 
 def process(transaction_item: QueueItem, config: dict, apps: AppContext) -> None:
     """
-    Equivalent to Process.xaml.
     Put the processing logic for one queue item here.
 
     - Item data:  transaction_item.specific_content["field"]
     - Tab of a system opened in init_all_applications:  apps.page("system_name")
     - Business rule not met (no retry):  raise BusinessRuleException("message")
-    - Any other error is treated as a System Exception (with retry and application restart).
+    - Any other error is a System Exception: screenshot, applications restarted, item retried
+      by the queue (up to its MaxRetryNumber).
+    - Return normally = success. Do NOT record the status here: the engine does it.
     """
-    # Logging: use log.info / log.warning / log.error (the item's ID and Reference
-    # are added to every line automatically).
-    log.info("[Process] Processing item ID=%s | Ref=%s",
-             transaction_item.id, transaction_item.reference)
+    # Every log line gets the item's ID and Reference automatically.
+    log.info("[Process] Processing item.")
 
     # Example:
     # cpf = transaction_item.specific_content.get("cpf")

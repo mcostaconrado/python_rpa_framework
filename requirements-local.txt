@@ -1,0 +1,9 @@
+# Development against the libraries' sibling folders (editable: changes apply at once).
+# Use INSTEAD of requirements.txt, from the project root:
+#   pip install -r requirements-local.txt
+-e ../python_rpa_core
+-e ../framework_core
+playwright==1.66.0
+pyodbc==5.5.0
+python-dotenv==1.2.4
+pytest==9.2.0

@@ -1,63 +1,40 @@
-# Python ReFramework
+# Python ReFramework: robot template (v2)
 
-RPA framework in Python + Playwright, inspired by the UiPath ReFramework.
-The work queue and the logs live in Azure SQL, through the sibling package `../python_rpa_core` (`rpa_core`),
-installed in editable mode (`-e ../python_rpa_core` in `requirements.txt`).
+Template for new robots (Python + Playwright), in the style of the UiPath ReFramework.
+The engine lives in the `framework_core` library and the queue/logs in `python_rpa_core` (`rpa_core`),
+both pinned to release tags in `requirements.txt` (`requirements-local.txt` = editable sibling folders).
 
-## ReFramework -> Python map
+## ReFramework -> here
 
 | UiPath | Here |
 |---|---|
-| Main.xaml (Performer) | `main.py` — State Machine INIT -> GET_TRANSACTION -> PROCESS -> END |
-| Dispatcher project | `dispatcher.py` |
-| InitAllSettings / Config.xlsx | `framework/init_all_settings.py` + `.env` (template: `.env.example`) |
-| InitAllApplications | `framework/init_all_applications.py` (opens the systems in the `AppContext`) |
-| GetTransactionData | `framework/get_transaction_data.py` |
-| Process | `framework/process.py` |
-| SetTransactionStatus | `framework/set_transaction_status.py` |
-| CloseAllApplications / KillAllProcesses | `framework/close_all_applications.py` / `framework/kill_all_processes.py` |
-| TakeScreenshot | `framework/take_screenshot.py` |
-| Log Message + Add Log Fields | `framework/logger.py` (console, file, `dbo.RobotLogs` table) |
-| Browser variables in Main | `framework/app_context.py` (`AppContext`, one `SystemSession` per system) |
+| Main.xaml (Performer) | `main.py` -> `framework_core.run_performer` (generic, don't change) |
+| Dispatcher project | `dispatcher.py` -> `get_source_data` / `build_queue_item`, `framework_core.run_dispatcher` |
+| InitAllSettings / Config.xlsx | `.env` (template: `.env.example`), `framework_core` `env_*` helpers |
+| InitAllApplications | `init_all_applications.py` |
+| Process | `process.py` |
+| End state, after the items | `end_process.py` (receives a `RunSummary`, runs before the apps are closed) |
 | Orchestrator Queue | `rpa_core.Queue` (`dbo.QueueDefinitions`, `dbo.QueueItems`) |
-| BusinessRuleException | `framework/exceptions.py`; any other exception = System Exception |
+| BusinessRuleException | `framework_core.BusinessRuleException`; any other exception = System Exception |
 
-## Project rules
+## Rules
 
-- **Per robot, change only** `init_all_applications.py`, `process.py` and, in the dispatcher,
-  `get_source_data` / `build_queue_item`. `main.py`, close, kill and logger are generic.
-- **No credentials in code.** Always connect through `rpa_core.build_connection_string()` (reads `SQL_*` from `.env`).
-- **Settings** always through the helpers in `framework/settings_utils.py` (clear message if missing or invalid;
-  paths relative to the project root). Every new setting also goes into `.env.example`
-  (placeholder values start with `INSERT_HERE`).
+- **A robot changes only** `init_all_applications.py`, `process.py`, `end_process.py`, `dispatcher.py`
+  (`get_source_data` / `build_queue_item`), `.env.example` and `tests/`. Engine changes go to `framework_core`.
+- **No credentials in code.** Robot settings through `framework_core` helpers (`env_required`, `env_int`,
+  `resolve_path`...); every new setting also goes into `.env.example` (placeholders start with `INSERT_HERE`).
+- **Don't record item statuses in `process()`**: the engine does it once. Return = success.
 - **Logging:** `log = logging.getLogger(__name__)`, never `print`. Inside an `except`, `log.exception(...)`.
-- **The item status is recorded only once**, outside the `try` around `process()`; an error while recording the
-  status must not become a System Exception (the item would be processed again). Status updates in `rpa_core`
-  only change `IN_PROGRESS` items (idempotent).
-- **Items left `IN_PROGRESS` after a crash are kept on purpose** (as in Orchestrator). An item interrupted halfway
-  is only logged, never marked as a System Exception.
-- **Cleanup always runs:** the `finally` in `main.py` closes the applications (close -> kill) and the queue connection.
-- **Never commit** `.env`, `Resources/` (Edge profile with logged-in sessions, e.g. WhatsApp), `logs/`, `screenshots/`.
-- **Everything in English:** comments, docstrings, log and error messages, docs and commit messages
-  (both repositories).
+- **Never commit** `.env`, `Resources/` (browser profiles with logged-in sessions), `logs/`, `screenshots/`.
+- **Everything in English:** comments, docstrings, logs, docs and commit messages.
 
 ## Tests
 
-Details in `tests/README.md`. Install: `pip install -r requirements-dev.txt`.
-
-- `pytest` — unit tests (no database, browser or `.env`), ~3 s.
-- `pytest --run-browser` — + tests with real Edge.
-- `pytest --run-db` — + database tests; requires `TEST_QUEUE_NAME` starting with `TEST_` and deletes its own items.
-- Changed behaviour? Run `pytest --run-browser --run-db` before finishing.
-- Time per item: `python tests/benchmarks/time_items.py 20`.
-
-## Database
-
-- Log table script: `sql/create_robot_logs.sql`. Dates in UTC.
-- The legacy ODBC driver ("SQL Server") returns `datetime2` as text (`rpa_core` converts it) and hides firewall
-  errors behind "Login timeout". Recommended: "ODBC Driver 18 for SQL Server" in `SQL_DRIVER`.
-- `rpa_core.Queue` reuses one connection (renewed after 5 min idle, discarded after an error). One `Queue` per thread.
+- `pytest`: the robot's own tests, no database/browser/.env (`framework_core.testing`: `make_item`,
+  `FakeQueue`, `run_robot`). Browser tests: `@pytest.mark.browser`, run with `--run-browser`.
+- Never point robot tests at a real queue or send real messages.
 
 ## History
 
-14-item review done in Dec 2026: see `docs/`.
+v1 = tag `v1.0.0` (engine inside this repo; review in `docs/session-report-2026-12.md`).
+v2 (Dec 2026): engine moved to `framework_core`; report in `framework_core/docs/v2-report.md`.

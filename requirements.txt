@@ -1,11 +1,12 @@
 # ============================================================================
-# Python ReFramework dependencies
+# Robot dependencies
 #
 # System prerequisites (not installed by pip):
 #   1. Python 3.10 or later (tested with 3.12).
-#   2. Browser: the examples use channel="msedge" (Edge is already installed on Windows).
+#   2. Git, signed in to GitHub (the two libraries below are private repositories).
+#   3. Browser: the examples use channel="msedge" (Edge is already installed on Windows).
 #      To use Playwright's Chromium instead: playwright install chromium
-#   3. ODBC driver for SQL Server (queue and logs on Azure SQL).
+#   4. ODBC driver for SQL Server (queue and logs on Azure SQL).
 #      Recommended: "ODBC Driver 18 for SQL Server".
 #
 # Installation (from the project root):
@@ -13,14 +14,16 @@
 #   .venv\Scripts\activate
 #   pip install -r requirements.txt
 #
-# Exact versions, tested with this framework (like UiPath's project.json).
-# To upgrade: change the version, test and commit.
+# Exact versions, tested together (like UiPath's project.json).
+# To upgrade the framework: change the tags, run the robot's tests, commit.
+# Working on the libraries themselves? Use requirements-local.txt instead.
 # ============================================================================
+
+# The libraries (pinned release tags)
+python-rpa-core @ git+https://github.com/mcostaconrado/python_rpa_core.git@v1.1.0
+framework-core @ git+https://github.com/mcostaconrado/framework_core.git@v2.0.0
 
 # Third-party libraries
 playwright==1.66.0
 pyodbc==5.5.0
 python-dotenv==1.2.4
-
-# Local package: queue and logs (editable mode; run pip from the project root)
--e ../python_rpa_core
