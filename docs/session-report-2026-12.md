@@ -208,7 +208,9 @@ Database tests refuse to run on a queue whose name doesn't start with `TEST_`, a
    then run `pytest --run-browser --run-db` and the benchmark again.
 2. `Python_WhatsApp_Sender` still uses the old `main.py`, so it still has the duplicate-message issue (item 4),
    and it keeps the browser in `config`. Migrating it to this framework is recommended.
-3. **Put both projects under version control.** Git is not installed on this machine yet. Once it is,
-   run `git init` in `Python_rpa_framework` and `python_rpa_core` and make a first commit. Both already have a
-   `.gitignore`. Check that `git status` doesn't list `.env`, `Resources/` or `logs/`.
-4. Optional: create a project `.venv` and install `requirements-dev.txt` to run the tests locally.
+3. Optional: create a project `.venv` and install `requirements-dev.txt` to run the tests locally.
+4. Optional: push both repositories to a private remote (e.g. GitHub), so the code isn't only on this computer.
+
+**Done at the end of the session:** Git for Windows 2.56.1 was installed (per user), and both projects are
+now git repositories with a first commit. The author identity is set only inside these two repositories,
+as personal projects. `.env`, `Resources/`, `logs/` and the caches are excluded.
