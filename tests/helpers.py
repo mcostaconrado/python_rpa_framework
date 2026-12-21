@@ -1,8 +1,8 @@
-"""Classes e funções auxiliares usadas pelos testes."""
+"""Helper classes and functions used by the tests."""
 
 
 class Item:
-    """Item de fila mínimo para os testes da State Machine."""
+    """Minimal queue item for the State Machine tests."""
     def __init__(self, item_id: int):
         self.id = item_id
         self.reference = f"REF-{item_id}"
@@ -10,7 +10,7 @@ class Item:
 
 
 class FakeQueue:
-    """Fila falsa: o main só precisa do queue_id e do close()."""
+    """Fake queue: main only needs queue_id and close()."""
     queue_id = 1
 
     def __init__(self, **kwargs):
@@ -21,7 +21,7 @@ class FakeQueue:
 
 
 def queue_rows(queue, reference_like: str):
-    """(Reference, Status, RetryCount, ErrorMessage) dos itens da fila com a Reference informada."""
+    """(Reference, Status, RetryCount, ErrorMessage, Payload) of the queue items matching the Reference."""
     import pyodbc
     with pyodbc.connect(queue.conn_str) as conn:
         return conn.cursor().execute(

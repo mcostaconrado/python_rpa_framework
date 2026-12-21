@@ -1,4 +1,4 @@
-"""framework/set_transaction_status.py: argumentos corretos e novas tentativas (sem banco)."""
+"""framework/set_transaction_status.py: correct arguments and retries (no database)."""
 import pytest
 
 import framework.set_transaction_status as sts
@@ -10,7 +10,7 @@ CONFIG = {"status_update_attempts": 3, "status_update_wait_seconds": 2}
 
 
 class FlakyQueue:
-    """Falha nas primeiras `fail_times` chamadas, depois retorna `result`."""
+    """Fails the first `fail_times` calls, then returns `result`."""
     def __init__(self, fail_times=0, result=QueueStatus.SUCCESS):
         self.fail_times, self.result, self.calls = fail_times, result, []
 
@@ -32,7 +32,7 @@ def test_retries_until_success(no_sleep):
     queue = FlakyQueue(fail_times=2)
     sts.set_transaction_status(queue, Item(7), CONFIG)
     assert len(queue.calls) == 3
-    assert no_sleep == [2, 4]  # espera crescente: 2s, depois 4s
+    assert no_sleep == [2, 4]  # growing wait: 2s, then 4s
 
 
 def test_raises_after_last_attempt():

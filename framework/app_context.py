@@ -1,12 +1,12 @@
 """
-Objetos "vivos" das aplicações (Playwright, navegador, páginas).
+"Live" application objects (Playwright, browser, pages).
 
-Fica separado do config de propósito:
-- config      -> configurações, carregadas uma vez do .env e que não mudam na execução.
-- AppContext  -> objetos criados a cada INIT e destruídos a cada CLOSE.
+Kept separate from config on purpose:
+- config      -> settings, loaded once from .env, that don't change during the run.
+- AppContext  -> objects created at every INIT and destroyed at every CLOSE.
 
-Equivale às variáveis de Browser/Application declaradas no Main.xaml do
-ReFramework e passadas como argumento para os workflows.
+Equivalent to the Browser/Application variables declared in the ReFramework's
+Main.xaml and passed as arguments to the workflows.
 """
 from dataclasses import dataclass, field
 
@@ -15,7 +15,7 @@ from playwright.sync_api import Browser, BrowserContext, Page, Playwright
 
 @dataclass
 class SystemSession:
-    """Um sistema/site usado pelo robô: sua sessão isolada (cookies, login) e sua aba."""
+    """One system/website used by the robot: its isolated session (cookies, login) and its tab."""
     context: BrowserContext
     page: Page
 
@@ -23,35 +23,35 @@ class SystemSession:
 @dataclass
 class AppContext:
     """
-    Criado uma vez pelo main e preenchido pelo init_all_applications a cada INIT.
+    Created once by main and filled in by init_all_applications at every INIT.
 
-    - playwright: o "motor" do Playwright (um por robô).
-    - browser:    navegador compartilhado pelos sistemas NÃO persistentes (opcional).
-    - systems:    um SystemSession por sistema, pelo nome. Ex.: apps.systems["whatsapp"].page
+    - playwright: the Playwright "engine" (one per robot).
+    - browser:    browser shared by the NON-persistent systems (optional).
+    - systems:    one SystemSession per system, by name. E.g. apps.systems["whatsapp"].page
 
-    Registre cada sistema em `systems` logo após abri-lo: se a abertura do sistema
-    seguinte falhar, o close/kill ainda sabe o que precisa ser fechado.
+    Register each system in `systems` right after opening it: if opening the next
+    system fails, close/kill still know what needs to be closed.
     """
     playwright: Playwright | None = None
     browser: Browser | None = None
     systems: dict[str, SystemSession] = field(default_factory=dict)
 
     def page(self, system_name: str) -> Page:
-        """Atalho para a aba de um sistema, com erro claro se o nome não existir."""
+        """Shortcut to a system's tab, with a clear error if the name does not exist."""
         try:
             return self.systems[system_name].page
         except KeyError:
-            available = ", ".join(self.systems) or "nenhum"
+            available = ", ".join(self.systems) or "none"
             raise KeyError(
-                f"Sistema '{system_name}' não foi aberto no InitAllApplications. "
-                f"Sistemas abertos: {available}."
+                f"System '{system_name}' was not opened in InitAllApplications. "
+                f"Open systems: {available}."
             ) from None
 
     def is_empty(self) -> bool:
         return self.playwright is None and self.browser is None and not self.systems
 
     def reset(self) -> None:
-        """Esquece todos os objetos (usar só depois de fechá-los ou encerrá-los)."""
+        """Forgets all objects (use only after closing or killing them)."""
         self.systems.clear()
         self.browser = None
         self.playwright = None

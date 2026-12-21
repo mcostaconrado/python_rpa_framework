@@ -1,4 +1,4 @@
-"""rpa_core.SqlLogHandler com banco falso: lotes, queda e retorno do banco, ordem, limites."""
+"""rpa_core.SqlLogHandler with a fake database: batches, database down and back, order, limits."""
 import logging
 import time
 import uuid
@@ -10,7 +10,7 @@ from rpa_core.sql_log_handler import _COLUMNS
 
 
 class FakeDB:
-    """Guarda as linhas inseridas; `down=True` faz toda chamada falhar."""
+    """Keeps the inserted rows; `down=True` makes every call fail."""
     def __init__(self):
         self.rows, self.deletes, self.down, self.connects, self.last_batch = [], [], False, 0, 0
 
@@ -46,7 +46,7 @@ def make_logger():
         logger = logging.getLogger(f"test_sql_{uuid.uuid4().hex[:8]}")
         logger.propagate = False
         logger.setLevel(logging.DEBUG)
-        handler = SqlLogHandler("conn", uuid.uuid4(), "Robo_Teste", worker_id="W1",
+        handler = SqlLogHandler("conn", uuid.uuid4(), "Test_Robot", worker_id="W1",
                                 connect=db.connect, flush_interval_seconds=0.2, **kwargs)
         logger.addHandler(handler)
         handlers.append(handler)
@@ -79,10 +79,10 @@ def test_fields_context_and_stack_trace(make_logger):
     first, second = db.rows
     assert first["Message"] == "hello world" and first["Level"] == "INFO"
     assert (first["QueueId"], first["QueueItemId"], first["Reference"]) == (2, 123, "WIID-1")
-    assert first["ProcessName"] == "Robo_Teste" and first["WorkerId"] == "W1"
+    assert first["ProcessName"] == "Test_Robot" and first["WorkerId"] == "W1"
     assert "ZeroDivisionError" in second["Exception"]
     assert second["QueueItemId"] is None
-    assert db.deletes == [("Robo_Teste", 30)]  # retenção executada uma vez
+    assert db.deletes == [("Test_Robot", 30)]  # retention ran once
 
 
 def test_logging_is_instant_even_with_database_down(make_logger, capsys):
@@ -93,7 +93,7 @@ def test_logging_is_instant_even_with_database_down(make_logger, capsys):
     for i in range(500):
         logger.info("line %d", i)
     elapsed = time.perf_counter() - start
-    handler.close()  # dentro do teste, para o aviso do banco fora não vazar na saída
+    handler.close()  # inside the test, so the database-down warning doesn't leak into the output
     capsys.readouterr()
     assert elapsed < 0.5
 
@@ -104,7 +104,7 @@ def test_outage_and_recovery_keep_everything_in_order(make_logger, capsys):
     logger, handler = make_logger(db)
     for i in range(500):
         logger.info("line %d", i)
-    time.sleep(0.6)  # algumas tentativas falham
+    time.sleep(0.6)  # some attempts fail
     db.down = False
     assert wait_until(lambda: len(db.rows) == 500)
     handler.close()
@@ -112,8 +112,8 @@ def test_outage_and_recovery_keep_everything_in_order(make_logger, capsys):
     assert [r["Message"] for r in db.rows] == [f"line {i}" for i in range(500)]
     assert db.last_batch <= 50
     stderr = capsys.readouterr().err
-    assert stderr.count("Falha ao gravar logs no banco") == 1  # um aviso por queda, não por tentativa
-    assert "restabelecida" in stderr
+    assert stderr.count("Failed to write logs to the database") == 1  # one warning per outage, not per attempt
+    assert "has resumed" in stderr
 
 
 def test_buffer_limit_drops_oldest(make_logger, capsys):
@@ -129,13 +129,13 @@ def test_buffer_limit_drops_oldest(make_logger, capsys):
 
     messages = [r["Message"] for r in db.rows]
     assert messages[0] == "line 150" and messages[-1] == "line 249"
-    assert "descartados" in capsys.readouterr().err
+    assert "dropped" in capsys.readouterr().err
 
 
 def test_close_writes_pending_lines(make_logger):
     db = FakeDB()
     logger, handler = make_logger(db, batch_size=1000)
-    handler._flush_interval = 60  # a thread não gravaria sozinha
+    handler._flush_interval = 60  # the thread would not write on its own
     for i in range(3):
         logger.info("pending %d", i)
     handler.close()
@@ -152,5 +152,5 @@ def test_close_is_fast_when_database_is_down(make_logger, capsys):
     start = time.perf_counter()
     handler.close()
     assert time.perf_counter() - start < 1.0
-    assert db.connects == attempts  # nenhuma tentativa extra ao encerrar
-    assert "não foram gravados no banco ao encerrar" in capsys.readouterr().err
+    assert db.connects == attempts  # no extra attempt at shutdown
+    assert "were not written to the database at shutdown" in capsys.readouterr().err

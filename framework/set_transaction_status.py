@@ -15,13 +15,13 @@ def set_transaction_status(
     system_exception: Exception | None = None,
 ) -> None:
     """
-    Equivalente ao SetTransactionStatus.xaml.
-    Repassa o resultado da execução para a Queue, que gerencia as regras de retry.
+    Equivalent to SetTransactionStatus.xaml.
+    Passes the outcome of the run to the Queue, which handles the retry rules.
 
-    A atualização é repetida algumas vezes em caso de falha (ex.: queda momentânea
-    do banco). Isso é seguro porque a Queue só altera itens IN_PROGRESS: repetir a
-    chamada nunca duplica o item nem sobrescreve um status já registrado.
-    Se todas as tentativas falharem, a última exceção é lançada.
+    The update is retried a few times on failure (e.g. a brief database outage).
+    This is safe because the Queue only changes IN_PROGRESS items: repeating the
+    call never duplicates the item or overwrites a status already recorded.
+    If every attempt fails, the last exception is raised.
     """
     item_id = transaction_item.id
 
@@ -53,8 +53,8 @@ def set_transaction_status(
             if attempt == max_attempts:
                 raise
             log.warning(
-                "[SetTransactionStatus] Falha ao atualizar ID=%s (tentativa %d/%d): %s. "
-                "Nova tentativa em %ss...",
+                "[SetTransactionStatus] Failed to update ID=%s (attempt %d/%d): %s. "
+                "Retrying in %ss...",
                 item_id, attempt, max_attempts, e, wait_seconds * attempt,
             )
             time.sleep(wait_seconds * attempt)

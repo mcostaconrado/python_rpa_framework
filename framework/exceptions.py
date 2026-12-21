@@ -1,8 +1,8 @@
 class BusinessRuleException(Exception):
     """
-    Exceção de regra de negócio: o item fica FAILED, sem retry e sem reiniciar as aplicações.
+    Business rule exception: the item becomes FAILED, with no retry and no application restart.
 
-    Qualquer outra exceção é tratada como System Exception (com retry e reinício),
-    como no ReFramework. Por isso não existe uma classe SystemException.
+    Any other exception is treated as a System Exception (with retry and restart),
+    as in the ReFramework. That's why there is no SystemException class.
     """
     pass

@@ -9,30 +9,30 @@ log = logging.getLogger(__name__)
 
 def init_all_applications(config: dict, apps: AppContext) -> None:
     """
-    Equivalente ao InitAllApplications.xaml.
-    Abra aqui os navegadores/sistemas do robô e registre cada um em `apps.systems`.
+    Equivalent to InitAllApplications.xaml.
+    Open the robot's browsers/systems here and register each one in `apps.systems`.
 
-    O AppContext é criado pelo main e recebido aqui (em vez de retornado) para que,
-    se a abertura de um sistema falhar, os que já abriram continuem registrados e
-    sejam fechados pelo close/kill.
+    The AppContext is created by main and received here (instead of returned) so that,
+    if opening one system fails, the ones already open stay registered and are
+    closed by close/kill.
 
-    Exemplo com dois sistemas:
+    Example with two systems:
 
         apps.playwright = sync_playwright().start()
 
-        # Sistema 1: WhatsApp Web, perfil persistente (mantém o login)
+        # System 1: WhatsApp Web, persistent profile (keeps the login)
         wa = apps.playwright.chromium.launch_persistent_context(
             user_data_dir=config["whatsapp_profile_dir"], channel="msedge", headless=False
         )
-        apps.systems["whatsapp"] = SystemSession(wa, wa.pages[0])   # registra logo após abrir
+        apps.systems["whatsapp"] = SystemSession(wa, wa.pages[0])   # register right after opening
 
-        # Sistema 2: site interno, login novo a cada INIT
+        # System 2: internal website, new login at every INIT
         apps.browser = apps.playwright.chromium.launch(channel="msedge", headless=False)
         ctx = apps.browser.new_context()
         page = ctx.new_page()
-        page.goto(config["sistema_x_url"])
+        page.goto(config["system_x_url"])
         # ... login ...
-        apps.systems["sistema_x"] = SystemSession(ctx, page)
+        apps.systems["system_x"] = SystemSession(ctx, page)
     """
 
-    log.info("[InitAllApplications] Aplicações inicializadas (placeholder).")
+    log.info("[InitAllApplications] Applications initialized (placeholder).")

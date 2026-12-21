@@ -7,21 +7,21 @@ log = logging.getLogger(__name__)
 
 def kill_all_processes(config: dict, apps: AppContext) -> None:
     """
-    Equivalente ao KillAllProcesses.xaml.
-    Chamado quando o close_all_applications falha.
+    Equivalent to KillAllProcesses.xaml.
+    Called when close_all_applications fails.
 
-    Encerra o Playwright: ao terminar, ele finaliza à força todos os navegadores
-    que ele mesmo abriu (inclusive os de contexto persistente). Diferente de matar
-    processos pelo nome (ex.: "msedge.exe"), isso não afeta navegadores abertos
-    pelo usuário na mesma máquina.
+    Stops Playwright: when it stops, it forcibly ends every browser it opened
+    itself (persistent contexts included). Unlike killing processes by name
+    (e.g. "msedge.exe"), this does not affect browsers the user opened
+    on the same machine.
 
-    No final, o AppContext é sempre limpo, para que o próximo INIT comece do zero.
+    At the end, the AppContext is always cleared, so the next INIT starts from scratch.
     """
     try:
         if apps.playwright is not None:
-            log.info("[KillAllProcesses] Encerrando Playwright e os navegadores abertos por ele...")
+            log.info("[KillAllProcesses] Stopping Playwright and the browsers it opened...")
             apps.playwright.stop()
         else:
-            log.info("[KillAllProcesses] Nenhum Playwright ativo.")
+            log.info("[KillAllProcesses] No active Playwright.")
     finally:
         apps.reset()

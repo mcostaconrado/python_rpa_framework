@@ -1,4 +1,4 @@
-"""Logs (arquivo, contexto do item, stack trace, retenção) e screenshots com página falsa (sem navegador)."""
+"""Logging (file, item context, stack trace, retention) and screenshots with a fake page (no browser)."""
 import os
 import time
 from pathlib import Path
@@ -11,7 +11,7 @@ from helpers import Item
 
 
 class FakePage:
-    """Página falsa: grava um PNG mínimo no caminho pedido (ou falha, se broken=True)."""
+    """Fake page: writes a minimal PNG to the requested path (or fails, if broken=True)."""
     def __init__(self, broken=False):
         self.broken = broken
 
@@ -26,7 +26,7 @@ class FakeContext:
         pass
 
 
-def open_fake_system(name="sistema_1", broken=False):
+def open_fake_system(name="system_1", broken=False):
     def init(config, apps):
         apps.systems[name] = SystemSession(FakeContext(), FakePage(broken))
     return init
@@ -36,7 +36,8 @@ def process_fn(item):
     if item.id == 1:
         raise RuntimeError("selector not found")
     if item.id == 2:
-        raise BusinessRuleException("CPF inválido")
+        # Accented name: checks that the log file is UTF-8 (real data has accents).
+        raise BusinessRuleException("Invalid CPF for José")
 
 
 def read_log():
@@ -53,15 +54,15 @@ def run_two_items(run_main):
 
 def test_log_file_created_with_run_id_and_accents(run_two_items):
     log = read_log()
-    assert "Execução iniciada" in log and "RunId=" in log and "Processo=Robo_Teste" in log
-    assert "CPF inválido" in log  # UTF-8
+    assert "Run started" in log and "RunId=" in log and "Process=Test_Robot" in log
+    assert "Invalid CPF for José" in log  # UTF-8
 
 
 def test_item_id_and_reference_on_item_lines(run_two_items):
     lines = read_log().splitlines()
     assert any("ID=1 Ref=REF-1" in l and "[SYSTEM EXCEPTION]" in l for l in lines)
     assert any("ID=2 Ref=REF-2" in l and "[BUSINESS EXCEPTION]" in l for l in lines)
-    assert any("| - |" in l and "Execução finalizada" in l for l in lines)  # fora de um item: sem ID
+    assert any("| - |" in l and "Run finished" in l for l in lines)  # outside an item: no ID
 
 
 def test_stack_trace_only_for_system_exception(run_two_items):
@@ -73,10 +74,10 @@ def test_stack_trace_only_for_system_exception(run_two_items):
 
 def test_screenshot_on_system_exception_only(run_two_items):
     shots = Path(os.environ["SCREENSHOT_DIR"])
-    taken = list(shots.glob("*_ID1_sistema_1.png"))
+    taken = list(shots.glob("*_ID1_system_1.png"))
     assert len(taken) == 1
-    assert str(taken[0]) in read_log()             # o log aponta para a imagem
-    assert not list(shots.glob("*_ID2_*.png"))     # Business Exception: sem screenshot
+    assert str(taken[0]) in read_log()             # the log points to the image
+    assert not list(shots.glob("*_ID2_*.png"))     # Business Exception: no screenshot
 
 
 def test_screenshot_on_init_error(run_main):
@@ -86,15 +87,15 @@ def test_screenshot_on_init_error(run_main):
 
     code, _, _ = run_main(init_fn=init_fails)
     assert code == 1
-    assert len(list(Path(os.environ["SCREENSHOT_DIR"]).glob("*_INIT_sistema_1.png"))) == 1
+    assert len(list(Path(os.environ["SCREENSHOT_DIR"]).glob("*_INIT_system_1.png"))) == 1
 
 
 def test_failing_screenshot_does_not_break_the_run(run_main):
     code, _, _ = run_main(items=[Item(5)], process_fn=lambda i: process_fn(Item(1)),
-                          init_fn=open_fake_system("sistema_travado", broken=True))
+                          init_fn=open_fake_system("frozen_system", broken=True))
     log = read_log()
-    assert any("| WARNING" in l and "Falha no screenshot" in l and "page frozen" in l for l in log.splitlines())
-    assert "Execução finalizada (exit code 0)" in log
+    assert any("| WARNING" in l and "Screenshot failed" in l and "page frozen" in l for l in log.splitlines())
+    assert "Run finished (exit code 0)" in log
 
 
 def test_retention_deletes_only_old_logs_and_screenshots(run_main):
@@ -111,21 +112,21 @@ def test_retention_deletes_only_old_logs_and_screenshots(run_main):
 
     assert not (log_dir / "old.log").exists()
     assert not (shot_dir / "old.png").exists()
-    assert (shot_dir / "old_notes.txt").exists()   # outros tipos de arquivo ficam
-    assert (shot_dir / "recent.png").exists()      # arquivos recentes ficam
-    assert "Retenção:" in "".join(p.read_text(encoding="utf-8") for p in log_dir.glob("*.log"))
+    assert (shot_dir / "old_notes.txt").exists()   # other file types are kept
+    assert (shot_dir / "recent.png").exists()      # recent files are kept
+    assert "Retention:" in "".join(p.read_text(encoding="utf-8") for p in log_dir.glob("*.log"))
 
 
 def test_old_odbc_driver_warning(run_main, monkeypatch):
     monkeypatch.setenv("SQL_DRIVER", "SQL Server")
     run_main(items=[])
-    assert "driver ODBC antigo 'SQL Server'" in read_log()
+    assert "legacy 'SQL Server' ODBC driver" in read_log()
 
 
 def test_no_driver_warning_with_new_driver(run_main, monkeypatch):
     monkeypatch.setenv("SQL_DRIVER", "ODBC Driver 18 for SQL Server")
     run_main(items=[])
-    assert "driver ODBC antigo" not in read_log()
+    assert "legacy 'SQL Server' ODBC driver" not in read_log()
 
 
 def test_invalid_log_settings_fall_back_to_defaults(run_main, monkeypatch):
@@ -134,5 +135,5 @@ def test_invalid_log_settings_fall_back_to_defaults(run_main, monkeypatch):
     code, _, _ = run_main(items=[])
     log = read_log()
     assert code == 0
-    assert "LOG_LEVEL inválido: 'VERBOSE'. Usando INFO." in log
-    assert "'RETENTION_DAYS' deve ser um número inteiro" in log
+    assert "Invalid LOG_LEVEL: 'VERBOSE'. Using INFO." in log
+    assert "'RETENTION_DAYS' must be a whole number" in log

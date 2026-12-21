@@ -1,11 +1,11 @@
-"""dispatcher.py com fila falsa (sem banco): payload, linhas inválidas, itens ignorados, exit code."""
+"""dispatcher.py with a fake queue (no database): payload, invalid rows, skipped items, exit code."""
 import pytest
 
 import dispatcher
 
 
 class RecordingQueue:
-    """Fila falsa: guarda os itens e ignora References repetidas (como skip_if_reference_exists)."""
+    """Fake queue: keeps the items and skips repeated References (like skip_if_reference_exists)."""
     instances = []
 
     def __init__(self, **kwargs):
@@ -27,7 +27,7 @@ class RecordingQueue:
 def run_dispatcher(monkeypatch, capsys):
     RecordingQueue.instances = []
     monkeypatch.setattr(dispatcher, "Queue", RecordingQueue)
-    monkeypatch.setattr(dispatcher, "init_all_settings", lambda: {"queue_name": "TEST_Fila"})
+    monkeypatch.setattr(dispatcher, "init_all_settings", lambda: {"queue_name": "TEST_Queue"})
 
     def run(rows):
         monkeypatch.setattr(dispatcher, "get_source_data", lambda config: rows)
@@ -39,28 +39,28 @@ def run_dispatcher(monkeypatch, capsys):
 
 def test_build_queue_item_default():
     payload, reference, priority = dispatcher.build_queue_item(
-        {"reference": " P-1 ", "nome": "Ana", "priority": "2"})
-    assert payload == {"nome": "Ana"}       # reference/priority não vão para o payload
+        {"reference": " P-1 ", "name": "Ana", "priority": "2"})
+    assert payload == {"name": "Ana"}       # reference/priority don't go into the payload
     assert reference == "P-1" and priority == 2
 
 
-@pytest.mark.parametrize("row", [{"nome": "sem ref"}, {"reference": "  "}, {"reference": None}])
+@pytest.mark.parametrize("row", [{"name": "no ref"}, {"reference": "  "}, {"reference": None}])
 def test_build_queue_item_requires_reference(row):
-    with pytest.raises(ValueError, match="sem 'reference'"):
+    with pytest.raises(ValueError, match="no 'reference'"):
         dispatcher.build_queue_item(row)
 
 
 def test_valid_and_invalid_rows(run_dispatcher):
     code, queue, log = run_dispatcher([
-        {"reference": "A", "mensagem": "Olá A"},
-        {"nome": "sem referência"},
-        {"reference": "B", "mensagem": "Olá B"},
+        {"reference": "A", "message": "Hello A"},
+        {"name": "no reference"},
+        {"reference": "B", "message": "Hello B"},
     ])
-    assert code == 1                                   # uma linha falhou
+    assert code == 1                                   # one row failed
     assert [ref for _, ref, _ in queue.items] == ["A", "B"]
-    assert queue.items[0][0] == {"mensagem": "Olá A"}  # payload estruturado
-    assert "Linha 2: falha ao adicionar item" in log
-    assert "adicionados=2 | ignorados=0 | falhas=1" in log
+    assert queue.items[0][0] == {"message": "Hello A"}  # structured payload
+    assert "Row 2: failed to add item" in log
+    assert "added=2 | skipped=0 | failed=1" in log
     assert queue.closed
 
 
@@ -68,17 +68,17 @@ def test_repeated_reference_is_skipped(run_dispatcher):
     code, queue, log = run_dispatcher([{"reference": "A"}, {"reference": "A"}])
     assert code == 0
     assert len(queue.items) == 1
-    assert "adicionados=1 | ignorados=1 | falhas=0" in log
+    assert "added=1 | skipped=1 | failed=0" in log
 
 
 def test_dispatcher_logs_under_its_own_process_name(run_dispatcher):
     _, _, log = run_dispatcher([])
-    assert "Processo=Robo_Teste_Dispatcher" in log
+    assert "Process=Test_Robot_Dispatcher" in log
 
 
 def test_settings_error_gives_exit_code_1(run_dispatcher, monkeypatch):
     def broken_settings():
-        raise ValueError("Configuração obrigatória 'QUEUE_NAME' não definida no .env.")
+        raise ValueError("Required setting 'QUEUE_NAME' is not set in .env.")
     monkeypatch.setattr(dispatcher, "init_all_settings", broken_settings)
     monkeypatch.setattr(dispatcher, "get_source_data", lambda config: [])
     assert dispatcher.main() == 1

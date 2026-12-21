@@ -112,7 +112,7 @@ Tested with real Edge: no browser processes left behind in any scenario.
 ### 8. Missing or invalid settings
 **Approach:**
 - Required settings fail at INIT with a message naming the variable. Empty values, and example values
-  starting with `INSIRA_AQUI`, count as missing.
+  starting with `INSERT_HERE`, count as missing.
 - Number settings name the variable when the value is invalid, and have minimums. For example,
   `STATUS_UPDATE_ATTEMPTS=0` would have silently skipped the status update.
 - Decimals with a comma are accepted.
@@ -218,5 +218,8 @@ Database tests refuse to run on a queue whose name doesn't start with `TEST_`, a
 - Both projects were pushed to **private** GitHub repositories:
   `github.com/mcostaconrado/python_rpa_framework` and `github.com/mcostaconrado/python_rpa_core`.
   `.env`, `Resources/`, `logs/`, `screenshots/` and the caches are excluded.
+- Both repositories were translated to English: comments, docstrings, log and error messages, docs and
+  commit messages (the earlier commits were reworded). Placeholder values in `.env.example` now start
+  with `INSERT_HERE`, and true/false settings accept `true/false`, `1/0` and `yes/no`.
 - To set up on another computer, clone both into the same parent folder (`requirements.txt` uses
   `-e ../python_rpa_core`), copy `.env.example` to `.env`, fill it in, then `pip install -r requirements-dev.txt`.

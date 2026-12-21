@@ -1,7 +1,7 @@
 """
-State Machine do main.py (sem banco e sem navegador).
-Cobre: resultado de cada item, status registrado uma única vez, limpeza sempre
-executada, fallback de kill, exit codes e Ctrl+C.
+main.py State Machine (no database and no browser).
+Covers: outcome of each item, status recorded only once, cleanup always
+runs, kill fallback, exit codes and Ctrl+C.
 """
 from framework.exceptions import BusinessRuleException
 from helpers import Item
@@ -12,7 +12,7 @@ def system_error(item):
 
 
 def business_error(item):
-    raise BusinessRuleException("CPF inválido")
+    raise BusinessRuleException("Invalid CPF")
 
 
 def ctrl_c(item):
@@ -20,7 +20,7 @@ def ctrl_c(item):
 
 
 class BrokenItem:
-    """Sem .id: provoca um erro inesperado fora dos blocos protegidos."""
+    """No .id: causes an unexpected error outside the protected blocks."""
     reference = "REF-X"
 
 
@@ -48,28 +48,28 @@ def test_system_exception_restarts_apps_after_each_item(run_main):
     code, calls, _ = run_main(process_fn=system_error)
     assert code == 0
     assert calls["status"] == [(1, "S"), (2, "S")]
-    assert calls["init_apps"] == 3   # INIT inicial + 1 por System Exception
-    assert calls["close"] == 3       # 2 após as exceções + 1 no final
+    assert calls["init_apps"] == 3   # first INIT + 1 per System Exception
+    assert calls["close"] == 3       # 2 after the exceptions + 1 at the end
 
 
 def test_status_update_failure_does_not_reprocess_item(run_main):
-    """Item 4: o item deu certo, mas o registro do status falhou -> sem retry, vai para END."""
+    """Item 4: the item succeeded but recording the status failed -> no retry, go to END."""
     code, calls, log = run_main(status_fails=True)
     assert code == 1
     assert calls["process"] == 1
-    assert calls["status"] == [(1, "OK")]           # uma única tentativa de registrar, sem "S"
+    assert calls["status"] == [(1, "OK")]           # a single attempt to record it, no "S"
     assert "[SET TRANSACTION STATUS ERROR]" in log
-    assert "Resultado real=Success" in log
-    assert "[ATENÇÃO] Item ID=1" in log and "IN_PROGRESS" in log
+    assert "Actual outcome=Success" in log
+    assert "[WARNING] Item ID=1" in log and "IN_PROGRESS" in log
 
 
 def test_consecutive_system_exception_limit(run_main):
     code, calls, log = run_main(process_fn=system_error, max_consecutive=1)
     assert code == 1
     assert calls["status"] == [(1, "S")]
-    assert calls["close"] == 1                       # só o fechamento final
-    assert "Limite de System Exceptions consecutivas" in log
-    assert "[ATENÇÃO]" not in log                    # o item teve o status registrado
+    assert calls["close"] == 1                       # only the final close
+    assert "Consecutive System Exceptions limit reached" in log
+    assert "[WARNING] Item" not in log               # the item had its status recorded
 
 
 def test_close_failure_falls_back_to_kill_and_continues(run_main):
@@ -83,10 +83,10 @@ def test_close_failure_falls_back_to_kill_and_continues(run_main):
 def test_ctrl_c_leaves_item_in_progress_and_cleans_up(run_main):
     code, calls, log = run_main(process_fn=ctrl_c)
     assert code == 1
-    assert calls["status"] == []                     # o item não é marcado
+    assert calls["status"] == []                     # the item is not marked
     assert calls["close"] == 1
     assert "[INTERRUPTED]" in log
-    assert "[ATENÇÃO] Item ID=1" in log
+    assert "[WARNING] Item ID=1" in log
 
 
 def test_unexpected_error_is_caught_and_cleans_up(run_main):

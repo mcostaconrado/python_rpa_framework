@@ -11,20 +11,20 @@ log = logging.getLogger(__name__)
 
 def init_all_settings() -> dict:
     """
-    Equivalente ao InitAllSettings.xaml.
-    Carrega variáveis de ambiente e configurações gerais do framework.
-    Falha já no INIT, com mensagem clara, se uma configuração estiver faltando ou inválida.
+    Equivalent to InitAllSettings.xaml.
+    Loads environment variables and the framework's general settings.
+    Fails right at INIT, with a clear message, if a setting is missing or invalid.
 
-    As configurações de log (LOG_*, PROCESS_NAME, RETENTION_DAYS) são lidas pelo
-    framework/logger.py, que é configurado antes do INIT.
+    The logging settings (LOG_*, PROCESS_NAME, RETENTION_DAYS) are read by
+    framework/logger.py, which is set up before INIT.
     """
     load_dotenv()
 
     config = {
         "queue_name": env_required("QUEUE_NAME"),
         "worker_id": env_optional("WORKER_ID"),
-        # O limite de retries NÃO fica aqui: vem do MaxRetryNumber da fila em
-        # dbo.QueueDefinitions (como no Orchestrator, onde é definido na fila).
+        # The retry limit is NOT here: it comes from the queue's MaxRetryNumber in
+        # dbo.QueueDefinitions (as in Orchestrator, where it is set on the queue).
         "max_consecutive_system_exceptions": env_int(
             "MAX_CONSECUTIVE_SYSTEM_EXCEPTIONS", default=3, minimum=1
         ),
@@ -33,5 +33,5 @@ def init_all_settings() -> dict:
         "screenshot_dir": resolve_path(env_optional("SCREENSHOT_DIR", "screenshots")),
     }
 
-    log.info("[InitAllSettings] Configurações carregadas.")
+    log.info("[InitAllSettings] Settings loaded.")
     return config

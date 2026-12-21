@@ -1,17 +1,17 @@
 """
-Dispatcher: lê os dados de origem e adiciona os itens na fila (Add Queue Item).
-Equivale ao projeto Dispatcher do padrão Dispatcher/Performer do ReFramework.
-O Performer (main.py) consome a mesma fila (QUEUE_NAME do .env).
+Dispatcher: reads the source data and adds the items to the queue (Add Queue Item).
+Equivalent to the Dispatcher project in the ReFramework Dispatcher/Performer pattern.
+The Performer (main.py) consumes the same queue (QUEUE_NAME in .env).
 
-Executar:  python dispatcher.py
+Run:  python dispatcher.py
 
-Para cada robô, altere apenas:
-- get_source_data:   de onde vêm os dados (Excel, banco, API...).
-- build_queue_item:  como cada linha vira um item da fila.
+For each robot, change only:
+- get_source_data:   where the data comes from (Excel, database, API...).
+- build_queue_item:  how each row becomes a queue item.
 
-Itens com Reference já existente na fila são ignorados (equivalente ao
-"Enforce unique references" do Orchestrator): rodar o dispatcher duas vezes
-não duplica itens.
+Items whose Reference already exists in the queue are skipped (equivalent to
+Orchestrator's "Enforce unique references"): running the dispatcher twice
+does not duplicate items.
 """
 import logging
 import sys
@@ -25,9 +25,9 @@ log = logging.getLogger("dispatcher")
 
 def get_source_data(config: dict) -> list[dict]:
     """
-    Lê os dados de origem. Retorna uma lista de linhas (dicionários).
+    Reads the source data. Returns a list of rows (dictionaries).
 
-    Exemplo com Excel (requer: pip install openpyxl):
+    Example with Excel (requires: pip install openpyxl):
 
         from openpyxl import load_workbook
         sheet = load_workbook(config["input_file"], read_only=True).active
@@ -39,70 +39,70 @@ def get_source_data(config: dict) -> list[dict]:
 
 def build_queue_item(row: dict) -> tuple[dict, str, int]:
     """
-    Transforma uma linha da origem em (payload, reference, priority).
+    Turns one source row into (payload, reference, priority).
 
-    - payload:   dados que o Performer vai ler em transaction_item.specific_content.
-                 Use campos estruturados (não converta o dicionário em texto).
-    - reference: identificador único do item (ex.: número do protocolo).
-    - priority:  menor número = processado primeiro.
+    - payload:   data the Performer reads from transaction_item.specific_content.
+                 Use structured fields (don't turn the dictionary into text).
+    - reference: unique identifier of the item (e.g. the protocol number).
+    - priority:  lower number = processed first.
 
-    Padrão: a linha já tem uma coluna "reference"; o resto vira o payload.
-    Exemplo para um robô de mensagens:
+    Default: the row already has a "reference" column; everything else becomes the payload.
+    Example for a messaging robot:
 
-        payload = {"telefone": row["telefone"], "nome": row["nome"], "mensagem": row["mensagem"]}
-        return payload, str(row["protocolo"]), 1
+        payload = {"phone": row["phone"], "name": row["name"], "message": row["message"]}
+        return payload, str(row["protocol"]), 1
     """
     reference = row.get("reference")
     if reference is None or not str(reference).strip():
-        raise ValueError("Linha sem 'reference'.")
+        raise ValueError("Row has no 'reference'.")
     payload = {key: value for key, value in row.items() if key not in ("reference", "priority")}
     return payload, str(reference).strip(), int(row.get("priority", 1))
 
 
 def main() -> int:
-    """Retorna o exit code: 0 = todas as linhas ok; 1 = alguma linha falhou ou erro geral."""
+    """Returns the exit code: 0 = all rows ok; 1 = some row failed or a general error."""
     setup_logging(process_suffix="Dispatcher")
     added = skipped = failed = 0
     exit_code = 0
     queue: Queue | None = None
 
     try:
-        log.info("Iniciando Dispatcher...")
+        log.info("Starting Dispatcher...")
         config = init_all_settings()
         queue = Queue(queue_name=config["queue_name"], worker_id=config.get("worker_id"))
         set_queue(queue.queue_id)
 
         rows = get_source_data(config)
-        log.info("Linhas lidas da origem: %d. Fila de destino: %s", len(rows), config["queue_name"])
+        log.info("Rows read from the source: %d. Target queue: %s", len(rows), config["queue_name"])
 
         for number, row in enumerate(rows, start=1):
-            # Cada linha no seu próprio try: uma linha com problema não impede as outras.
+            # Each row in its own try: one bad row does not stop the others.
             try:
                 payload, reference, priority = build_queue_item(row)
                 if queue.add_item(payload=payload, reference=reference, priority=priority,
                                   skip_if_reference_exists=True):
                     added += 1
-                    log.info("Linha %d: item adicionado | Ref=%s", number, reference)
+                    log.info("Row %d: item added | Ref=%s", number, reference)
                 else:
                     skipped += 1
-                    log.info("Linha %d: Ref=%s já existe na fila, ignorada.", number, reference)
+                    log.info("Row %d: Ref=%s already exists in the queue, skipped.", number, reference)
             except Exception as e:
                 failed += 1
-                log.error("Linha %d: falha ao adicionar item: %s", number, e)
+                log.error("Row %d: failed to add item: %s", number, e)
 
         if failed:
             exit_code = 1
 
     except KeyboardInterrupt:
-        log.warning("[INTERRUPTED] Dispatcher interrompido pelo usuário.")
+        log.warning("[INTERRUPTED] Dispatcher stopped by the user.")
         exit_code = 1
     except Exception as e:
         log.exception("[DISPATCHER ERROR] %s", e)
         exit_code = 1
     finally:
         if queue is not None:
-            queue.close()  # fecha a conexão com o banco
-        log.info("Dispatcher finalizado | adicionados=%d | ignorados=%d | falhas=%d | exit code %d",
+            queue.close()  # closes the database connection
+        log.info("Dispatcher finished | added=%d | skipped=%d | failed=%d | exit code %d",
                  added, skipped, failed, exit_code)
         shutdown_logging()
 

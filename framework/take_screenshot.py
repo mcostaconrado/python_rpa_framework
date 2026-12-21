@@ -12,16 +12,16 @@ _SCREENSHOT_TIMEOUT_MS = 5000
 
 def take_screenshots(apps: AppContext, screenshot_dir: Path, label: str) -> list[Path]:
     """
-    Equivalente ao TakeScreenshot.xaml.
-    Tira um screenshot da aba de cada sistema aberto no AppContext e registra o
-    caminho no log. Deve ser chamado ANTES do close_all_applications.
+    Equivalent to TakeScreenshot.xaml.
+    Takes a screenshot of the tab of each system open in the AppContext and logs
+    the path. Must be called BEFORE close_all_applications.
 
-    Nunca lança exceção: cada screenshot tem seu próprio try e um timeout curto,
-    para que uma página travada não trave o robô.
-    `label` entra no nome do arquivo (ex.: "ID123" ou "INIT").
+    Never raises: each screenshot has its own try and a short timeout,
+    so a frozen page cannot freeze the robot.
+    `label` goes into the file name (e.g. "ID123" or "INIT").
     """
     if not apps.systems:
-        log.info("[TakeScreenshot] Nenhum sistema aberto: screenshot não realizado.")
+        log.info("[TakeScreenshot] No system open: no screenshot taken.")
         return []
 
     saved: list[Path] = []
@@ -31,7 +31,7 @@ def take_screenshots(apps: AppContext, screenshot_dir: Path, label: str) -> list
     try:
         screenshot_dir.mkdir(parents=True, exist_ok=True)
     except Exception as e:
-        log.warning("[TakeScreenshot] Não foi possível criar a pasta '%s': %s", screenshot_dir, e)
+        log.warning("[TakeScreenshot] Could not create the folder '%s': %s", screenshot_dir, e)
         return saved
 
     for name, session in list(apps.systems.items()):
@@ -40,8 +40,8 @@ def take_screenshots(apps: AppContext, screenshot_dir: Path, label: str) -> list
         try:
             session.page.screenshot(path=str(path), timeout=_SCREENSHOT_TIMEOUT_MS)
             saved.append(path)
-            log.info("[TakeScreenshot] Sistema '%s': %s", name, path)
+            log.info("[TakeScreenshot] System '%s': %s", name, path)
         except Exception as e:
-            log.warning("[TakeScreenshot] Falha no screenshot do sistema '%s': %s", name, e)
+            log.warning("[TakeScreenshot] Screenshot failed for system '%s': %s", name, e)
 
     return saved

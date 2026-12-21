@@ -9,26 +9,26 @@ log = logging.getLogger(__name__)
 
 def process(transaction_item: QueueItem, config: dict, apps: AppContext) -> None:
     """
-    Equivalente ao Process.xaml.
-    Insira aqui a lógica de processamento de um item da fila.
+    Equivalent to Process.xaml.
+    Put the processing logic for one queue item here.
 
-    - Dados do item:  transaction_item.specific_content["campo"]
-    - Aba de um sistema aberto no init_all_applications:  apps.page("nome_do_sistema")
-    - Regra de negócio não atendida (sem retry):  raise BusinessRuleException("mensagem")
-    - Qualquer outro erro é tratado como System Exception (com retry e reinício das aplicações).
+    - Item data:  transaction_item.specific_content["field"]
+    - Tab of a system opened in init_all_applications:  apps.page("system_name")
+    - Business rule not met (no retry):  raise BusinessRuleException("message")
+    - Any other error is treated as a System Exception (with retry and application restart).
     """
-    # Log: use log.info / log.warning / log.error (o ID e a Reference do item
-    # entram automaticamente em cada linha).
-    log.info("[Process] Processando item ID=%s | Ref=%s",
+    # Logging: use log.info / log.warning / log.error (the item's ID and Reference
+    # are added to every line automatically).
+    log.info("[Process] Processing item ID=%s | Ref=%s",
              transaction_item.id, transaction_item.reference)
 
-    # Exemplo:
+    # Example:
     # cpf = transaction_item.specific_content.get("cpf")
     # if not cpf:
-    #     raise BusinessRuleException("Item sem CPF.")
+    #     raise BusinessRuleException("Item has no CPF.")
     #
-    # page = apps.page("sistema_x")
+    # page = apps.page("system_x")
     # page.fill("#cpf", cpf)
-    # page.click("text=Consultar")
+    # page.click("text=Search")
 
-    log.info("[Process] Item concluído.")
+    log.info("[Process] Item completed.")

@@ -1,6 +1,6 @@
 """
-Equivalente ao Main.xaml do UiPath ReFramework.
-Contém a State Machine: INIT -> GET_TRANSACTION -> PROCESS -> END.
+Equivalent to Main.xaml in the UiPath ReFramework.
+Holds the State Machine: INIT -> GET_TRANSACTION -> PROCESS -> END.
 """
 import logging
 import sys
@@ -35,23 +35,23 @@ class State(Enum):
 
 def _close_apps_safely(config: dict, apps: AppContext) -> None:
     """
-    Fecha as aplicações sem nunca lançar exceção.
-    Se o close_all_applications falhar, força o encerramento com o kill_all_processes
-    (mesma lógica do ReFramework: CloseAllApplications -> KillAllProcesses).
+    Closes the applications without ever raising an exception.
+    If close_all_applications fails, forces the shutdown with kill_all_processes
+    (same logic as the ReFramework: CloseAllApplications -> KillAllProcesses).
     """
     try:
         close_all_applications(config, apps)
     except Exception as e:
-        log.warning("[CLOSE ERROR] %s. Forçando encerramento...", e)
+        log.warning("[CLOSE ERROR] %s. Forcing shutdown...", e)
         try:
             kill_all_processes(config, apps)
         except Exception:
             log.exception("[KILL ERROR]")
-            apps.reset()  # garante que o próximo INIT comece do zero
+            apps.reset()  # make sure the next INIT starts from scratch
 
 
 def _screenshot_dir(config: dict | None) -> Path:
-    """Pasta de screenshots; lê do .env se o erro ocorreu antes de carregar o config."""
+    """Screenshot folder; read from .env if the error happened before the config was loaded."""
     if config and config.get("screenshot_dir"):
         return config["screenshot_dir"]
     return resolve_path(env_optional("SCREENSHOT_DIR", "screenshots"))
@@ -59,26 +59,26 @@ def _screenshot_dir(config: dict | None) -> Path:
 
 def main() -> int:
     """
-    Executa a State Machine.
-    Retorna o exit code: 0 = execução normal (job "Successful"),
-    1 = execução interrompida por erro (job "Faulted").
+    Runs the State Machine.
+    Returns the exit code: 0 = normal run (job "Successful"),
+    1 = run stopped by an error (job "Faulted").
     """
-    # Primeiro passo: logs (console, arquivo e banco), para registrar até erros de INIT.
+    # First step: logging (console, file and database), so even INIT errors are recorded.
     setup_logging()
 
     state = State.INIT
     config: dict | None = None
     queue: Queue | None = None
-    # Objetos vivos das aplicações (Playwright, navegador, páginas). Criado aqui, uma vez,
-    # e preenchido pelo init_all_applications a cada INIT.
+    # Live application objects (Playwright, browser, pages). Created here, once,
+    # and filled in by init_all_applications at every INIT.
     apps = AppContext()
-    # Item obtido da fila e ainda sem status definido (None quando não há item em andamento)
+    # Item taken from the queue whose status is not set yet (None when no item is in progress)
     transaction_item: QueueItem | None = None
 
     consecutive_system_exceptions = 0
     exit_code = 0
 
-    log.info("Iniciando execução do Python ReFramework...")
+    log.info("Starting Python ReFramework run...")
 
     try:
         while True:
@@ -113,7 +113,7 @@ def main() -> int:
                 try:
                     transaction_item = get_transaction_data(queue, config)
                     if transaction_item is None:
-                        log.info("Nenhum item pendente na fila. Indo para END.")
+                        log.info("No pending items in the queue. Going to END.")
                         state = State.END
                     else:
                         state = State.PROCESS
@@ -127,13 +127,13 @@ def main() -> int:
             # STATE: PROCESS TRANSACTION
             # --------------------------------------------------------------
             elif state == State.PROCESS:
-                # A partir daqui, todo log leva o ID e a Reference do item
+                # From here on, every log line carries the item's ID and Reference
                 set_transaction(transaction_item)
                 log.info("[STATE] PROCESS TRANSACTION -> ID=%s", transaction_item.id)
                 business_exception = None
                 system_exception = None
 
-                # 1) Apenas a lógica de negócio fica neste try (equivalente ao Process.xaml)
+                # 1) Only the business logic goes in this try (equivalent to Process.xaml)
                 try:
                     process(transaction_item, config, apps)
                 except BusinessRuleException as e:
@@ -142,12 +142,12 @@ def main() -> int:
                 except Exception as e:
                     log.exception("[SYSTEM EXCEPTION] %s", e)
                     system_exception = e
-                    # Antes de fechar as aplicações, enquanto as páginas ainda existem
+                    # Before closing the applications, while the pages still exist
                     take_screenshots(apps, _screenshot_dir(config), f"ID{transaction_item.id}")
 
-                # 2) Registra o resultado uma única vez, com tratamento próprio.
-                #    Um erro aqui NÃO pode ser tratado como System Exception do item,
-                #    senão o item seria reprocessado (ex.: mensagem enviada duas vezes).
+                # 2) Record the outcome once, with its own error handling.
+                #    An error here must NOT be treated as a System Exception of the item,
+                #    or the item would be processed again (e.g. a message sent twice).
                 try:
                     set_transaction_status(
                         queue=queue,
@@ -158,33 +158,33 @@ def main() -> int:
                     )
                 except Exception as e:
                     if business_exception is not None:
-                        resultado = "BusinessException"
+                        outcome = "BusinessException"
                     elif system_exception is not None:
-                        resultado = "SystemException"
+                        outcome = "SystemException"
                     else:
-                        resultado = "Success"
+                        outcome = "Success"
                     log.exception(
-                        "[SET TRANSACTION STATUS ERROR] ID=%s | Ref=%s | Resultado real=%s | %s",
-                        transaction_item.id, transaction_item.reference, resultado, e,
+                        "[SET TRANSACTION STATUS ERROR] ID=%s | Ref=%s | Actual outcome=%s | %s",
+                        transaction_item.id, transaction_item.reference, outcome, e,
                     )
-                    # transaction_item continua preenchido: o finally registra que ele
-                    # ficou IN_PROGRESS e requer verificação manual.
+                    # transaction_item stays set: the finally block logs that it was
+                    # left IN_PROGRESS and needs manual review.
                     exit_code = 1
                     state = State.END
                     continue
 
-                # Status definido: não há mais item em andamento
+                # Status set: no item is in progress anymore
                 transaction_item = None
                 clear_transaction()
 
-                # 3) Define o próximo estado a partir do resultado do process()
+                # 3) Choose the next state from the outcome of process()
                 if system_exception is not None:
                     consecutive_system_exceptions += 1
 
                     if consecutive_system_exceptions >= config["max_consecutive_system_exceptions"]:
-                        log.error("Limite de System Exceptions consecutivas atingido. Indo para END.")
+                        log.error("Consecutive System Exceptions limit reached. Going to END.")
                         exit_code = 1
-                        state = State.END  # o finally fecha as aplicações
+                        state = State.END  # the finally block closes the applications
                     else:
                         _close_apps_safely(config, apps)
                         state = State.INIT
@@ -200,25 +200,25 @@ def main() -> int:
                 break
 
     except KeyboardInterrupt:
-        # Ctrl+C / sinal de parada: não é subclasse de Exception, precisa de bloco próprio
-        log.warning("[INTERRUPTED] Execução interrompida pelo usuário.")
+        # Ctrl+C / stop signal: not a subclass of Exception, so it needs its own block
+        log.warning("[INTERRUPTED] Run stopped by the user.")
         exit_code = 1
 
     except Exception as e:
-        # Qualquer erro não previsto na State Machine
+        # Any error not handled inside the State Machine
         log.exception("[UNEXPECTED ERROR] %s: %s", type(e).__name__, e)
         exit_code = 1
 
     finally:
-        # Sempre executa: fim normal, erro inesperado ou Ctrl+C.
-        # O log fica em try próprio: uma falha nele não pode impedir o fechamento das aplicações.
+        # Always runs: normal end, unexpected error or Ctrl+C.
+        # The log call has its own try: a failure there must not prevent closing the applications.
         try:
             if transaction_item is not None:
-                # O item foi obtido mas não teve o status definido. Ele permanece IN_PROGRESS
-                # de propósito (como um job "Killed" no Orchestrator): marcá-lo como
-                # System Exception geraria retry e poderia duplicar a ação (ex.: mensagem).
+                # The item was taken but its status was never set. It stays IN_PROGRESS
+                # on purpose (like a "Killed" job in Orchestrator): marking it as a
+                # System Exception would trigger a retry and could repeat the action (e.g. a message).
                 log.warning(
-                    "[ATENÇÃO] Item ID=%s | Ref=%s permanece IN_PROGRESS e requer verificação manual.",
+                    "[WARNING] Item ID=%s | Ref=%s was left IN_PROGRESS and needs manual review.",
                     transaction_item.id, transaction_item.reference,
                 )
         except Exception as e:
@@ -226,9 +226,9 @@ def main() -> int:
         clear_transaction()
         _close_apps_safely(config or {}, apps)
         if queue is not None:
-            queue.close()  # fecha a conexão com o banco (nunca lança exceção)
-        log.info("Execução finalizada (exit code %s).", exit_code)
-        # Por último: grava os logs pendentes (inclusive no banco) e fecha os destinos.
+            queue.close()  # closes the database connection (never raises)
+        log.info("Run finished (exit code %s).", exit_code)
+        # Last: write pending logs (database included) and close the outputs.
         shutdown_logging()
 
     return exit_code

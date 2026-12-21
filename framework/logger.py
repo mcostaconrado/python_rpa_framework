@@ -1,22 +1,22 @@
 """
-Configuração de logs do framework (equivalente ao Log Message + Add Log Fields do UiPath).
+Framework logging setup (equivalent to UiPath's Log Message + Add Log Fields).
 
-Destinos:
+Outputs:
 - Console.
-- Arquivo, um por execução, em LOG_DIR (backup local, funciona mesmo sem banco).
-- Tabela dbo.RobotLogs no banco, se LOG_TO_DATABASE=true (via rpa_core.SqlLogHandler).
+- A file, one per run, in LOG_DIR (local backup; works even without the database).
+- The dbo.RobotLogs table in the database, if LOG_TO_DATABASE=true (via rpa_core.SqlLogHandler).
 
-Enquanto um item é processado, toda linha de log recebe automaticamente o ID e a
-Reference do item (como os campos logF_TransactionID etc. do ReFramework), inclusive
-as linhas do código do robô.
+While an item is being processed, every log line automatically gets the item's ID and
+Reference (like the ReFramework's logF_TransactionID fields etc.), including the lines
+from the robot's own code.
 
-Uso em qualquer módulo:
+Usage in any module:
     import logging
     log = logging.getLogger(__name__)
-    log.info("mensagem")          # Info
-    log.warning("mensagem")       # Warn
-    log.error("mensagem")         # Error
-    log.exception("mensagem")     # Error + stack trace (dentro de um except)
+    log.info("message")           # Info
+    log.warning("message")        # Warn
+    log.error("message")          # Error
+    log.exception("message")      # Error + stack trace (inside an except)
 """
 import logging
 import os
@@ -40,7 +40,7 @@ _LINE_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(transaction)s | %(m
 _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 _CLEANUP_SUFFIXES = {".log", ".png"}
 
-# Contexto atual, adicionado a cada linha de log pelo _ContextFilter.
+# Current context, added to every log line by _ContextFilter.
 _context: dict = {"queue_id": None, "queue_item_id": None, "reference": None}
 _handlers: list[logging.Handler] = []
 
@@ -58,12 +58,12 @@ class _ContextFilter(logging.Filter):
 
 
 def set_queue(queue_id: int | None) -> None:
-    """Informa a fila em uso (gravada em cada log no banco)."""
+    """Sets the queue in use (written with every log line in the database)."""
     _context["queue_id"] = queue_id
 
 
 def set_transaction(transaction_item) -> None:
-    """A partir daqui, todo log leva o ID e a Reference deste item."""
+    """From here on, every log line carries this item's ID and Reference."""
     _context["queue_item_id"] = transaction_item.id
     _context["reference"] = transaction_item.reference
 
@@ -75,17 +75,17 @@ def clear_transaction() -> None:
 
 def setup_logging(process_suffix: str | None = None) -> uuid.UUID:
     """
-    Configura os logs. Chamado no início do main, antes do INIT, para que até
-    erros de INIT fiquem registrados. Nunca falha: configurações de log inválidas
-    geram um aviso e usam o valor padrão.
+    Sets up logging. Called at the start of main, before INIT, so that even
+    INIT errors are recorded. Never fails: invalid log settings produce a
+    warning and fall back to the default value.
 
-    process_suffix: acrescentado ao PROCESS_NAME (ex.: "Dispatcher" ->
-    "Meu_Robo_Dispatcher"), para separar nos logs o Dispatcher do Performer.
+    process_suffix: appended to PROCESS_NAME (e.g. "Dispatcher" ->
+    "My_Robot_Dispatcher"), to tell the Dispatcher and the Performer apart in the logs.
 
-    Retorna o RunId da execução (equivalente ao Job ID do Orchestrator).
+    Returns the run's RunId (equivalent to the Orchestrator Job ID).
     """
     load_dotenv(PROJECT_ROOT / ".env")
-    shutdown_logging()  # caso já tenha sido configurado antes no mesmo processo
+    shutdown_logging()  # in case it was already set up earlier in the same process
     clear_transaction()
     set_queue(None)
 
@@ -95,13 +95,13 @@ def setup_logging(process_suffix: str | None = None) -> uuid.UUID:
         try:
             return read(*args)
         except ValueError as e:
-            warnings.append(f"{e} Usando o padrão: {default}.")
+            warnings.append(f"{e} Using the default: {default}.")
             return default
 
     level_name = env_optional("LOG_LEVEL", "INFO").upper()
     level = logging.getLevelName(level_name)
     if not isinstance(level, int):
-        warnings.append(f"LOG_LEVEL inválido: '{level_name}'. Usando INFO.")
+        warnings.append(f"Invalid LOG_LEVEL: '{level_name}'. Using INFO.")
         level = logging.INFO
 
     log_dir = resolve_path(env_optional("LOG_DIR", "logs"))
@@ -128,7 +128,7 @@ def setup_logging(process_suffix: str | None = None) -> uuid.UUID:
     # 1) Console
     add(logging.StreamHandler(sys.stdout))
 
-    # 2) Arquivo (um por execução)
+    # 2) File (one per run)
     log_file = None
     try:
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -136,14 +136,14 @@ def setup_logging(process_suffix: str | None = None) -> uuid.UUID:
         log_file = log_dir / f"{datetime.now():%Y-%m-%d_%H%M%S}_{safe_name}_{str(run_id)[:8]}.log"
         add(logging.FileHandler(log_file, encoding="utf-8"))
     except Exception as e:
-        warnings.append(f"Não foi possível criar o arquivo de log em '{log_dir}': {e}")
+        warnings.append(f"Could not create the log file in '{log_dir}': {e}")
 
-    # 3) Banco de dados
+    # 3) Database
     if to_database:
         try:
             from rpa_core import SqlLogHandler, build_connection_string
             add(SqlLogHandler(
-                # Timeout menor que o da fila: log não pode segurar o robô
+                # Shorter timeout than the queue's: logging must not hold the robot up
                 conn_str=build_connection_string(timeout_seconds=15),
                 run_id=run_id,
                 process_name=process_name,
@@ -151,19 +151,19 @@ def setup_logging(process_suffix: str | None = None) -> uuid.UUID:
                 retention_days=retention_days,
             ))
         except Exception as e:
-            warnings.append(f"Logs no banco desativados nesta execução: {e}")
+            warnings.append(f"Database logging disabled for this run: {e}")
 
     log.info(
-        "Execução iniciada | RunId=%s | Processo=%s | Worker=%s | Arquivo=%s | Banco=%s",
+        "Run started | RunId=%s | Process=%s | Worker=%s | File=%s | Database=%s",
         run_id, process_name, worker_id, log_file or "-",
-        "sim" if any(type(h).__name__ == "SqlLogHandler" for h in _handlers) else "não",
+        "yes" if any(type(h).__name__ == "SqlLogHandler" for h in _handlers) else "no",
     )
     driver = (env_optional("SQL_DRIVER", "SQL Server") or "").strip("{} ")
     if driver.lower() == "sql server":
         warnings.append(
-            "SQL_DRIVER usa o driver ODBC antigo 'SQL Server': datas datetime2 vêm como texto "
-            "e erros de conexão (ex.: firewall) aparecem só como 'Login timeout'. "
-            "Recomendado: instalar o 'ODBC Driver 18 for SQL Server' e ajustar SQL_DRIVER no .env."
+            "SQL_DRIVER uses the legacy 'SQL Server' ODBC driver: datetime2 values come back as text "
+            "and connection errors (e.g. firewall) show only as 'Login timeout'. "
+            "Recommended: install 'ODBC Driver 18 for SQL Server' and update SQL_DRIVER in .env."
         )
     for warning in warnings:
         log.warning(warning)
@@ -175,7 +175,7 @@ def setup_logging(process_suffix: str | None = None) -> uuid.UUID:
 
 
 def shutdown_logging() -> None:
-    """Grava o que estiver pendente (inclusive no banco) e fecha os destinos de log."""
+    """Writes whatever is pending (database included) and closes the log outputs."""
     root = logging.getLogger()
     while _handlers:
         handler = _handlers.pop()
@@ -183,12 +183,12 @@ def shutdown_logging() -> None:
             handler.flush()
             handler.close()
         except Exception as e:
-            print(f"[Logger] Falha ao fechar {type(handler).__name__}: {e}", file=sys.stderr)
+            print(f"[Logger] Failed to close {type(handler).__name__}: {e}", file=sys.stderr)
         root.removeHandler(handler)
 
 
 def _delete_old_files(folder: Path, days: int, keep: Path | None) -> None:
-    """Retenção (LGPD): apaga logs e screenshots mais antigos que `days` dias."""
+    """Retention (LGPD): deletes logs and screenshots older than `days` days."""
     if not folder.is_dir():
         return
     limit = time.time() - days * 86400
@@ -200,6 +200,6 @@ def _delete_old_files(folder: Path, days: int, keep: Path | None) -> None:
                 file.unlink()
                 deleted += 1
         except Exception as e:
-            log.warning("Não foi possível apagar '%s': %s", file, e)
+            log.warning("Could not delete '%s': %s", file, e)
     if deleted:
-        log.info("Retenção: %d arquivo(s) com mais de %d dias apagados em '%s'.", deleted, days, folder)
+        log.info("Retention: deleted %d file(s) older than %d days in '%s'.", deleted, days, folder)

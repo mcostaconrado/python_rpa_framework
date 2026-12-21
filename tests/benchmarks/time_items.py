@@ -1,10 +1,10 @@
 """
-Mede o tempo do main.py processando N itens na fila de teste (não é um teste pass/fail).
+Measures main.py's time to process N items on the test queue (not a pass/fail test).
 
     python tests/benchmarks/time_items.py 20
 
-Usa TEST_QUEUE_NAME (precisa começar com "TEST_"). Os logs não vão para o banco,
-para medir só o custo da fila. Os itens criados são apagados ao final.
+Uses TEST_QUEUE_NAME (must start with "TEST_"). Logs don't go to the database,
+so only the queue cost is measured. The items created are deleted at the end.
 """
 import os
 import re
@@ -26,7 +26,7 @@ def main() -> int:
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     queue_name = os.getenv("TEST_QUEUE_NAME", "").strip()
     if not queue_name.startswith("TEST_"):
-        print("Defina TEST_QUEUE_NAME começando com 'TEST_' (no .env ou no ambiente).")
+        print("Set TEST_QUEUE_NAME starting with 'TEST_' (in .env or in the environment).")
         return 1
 
     prefix = f"BENCH-{uuid.uuid4().hex[:6]}"
@@ -41,8 +41,8 @@ def main() -> int:
             seconds = (time.mktime(time.strptime(stamps[-1], "%Y-%m-%d %H:%M:%S"))
                        - time.mktime(time.strptime(stamps[0], "%Y-%m-%d %H:%M:%S")))
             done = run.stdout.count("-> SUCCESS")
-            print(f"exit code={run.returncode} | itens SUCCESS={done}/{count} | "
-                  f"tempo da fila={seconds:.0f}s | por item ~{seconds / max(done, 1):.2f}s")
+            print(f"exit code={run.returncode} | SUCCESS items={done}/{count} | "
+                  f"queue time={seconds:.0f}s | per item ~{seconds / max(done, 1):.2f}s")
         finally:
             with pyodbc.connect(queue.conn_str) as conn:
                 conn.cursor().execute("DELETE FROM dbo.QueueItems WHERE QueueId = ? AND Reference LIKE ?",

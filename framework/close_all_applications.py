@@ -7,51 +7,51 @@ log = logging.getLogger(__name__)
 
 def close_all_applications(config: dict, apps: AppContext) -> None:
     """
-    Equivalente ao CloseAllApplications.xaml.
-    Fecha, de forma genérica, tudo o que estiver registrado no AppContext:
-    sistemas (na ordem inversa de abertura) -> navegador -> Playwright.
+    Equivalent to CloseAllApplications.xaml.
+    Generically closes everything registered in the AppContext:
+    systems (in reverse opening order) -> browser -> Playwright.
 
-    Cada recurso é fechado no seu próprio try, para que a falha de um não impeça
-    o fechamento dos outros. O que fechar com sucesso sai do AppContext. Se algo
-    falhar, uma exceção é lançada no final e o main chama o kill_all_processes,
-    que encerra à força o que sobrou.
+    Each resource is closed in its own try, so one failure does not prevent
+    the others from closing. Whatever closes successfully is removed from the
+    AppContext. If something fails, an exception is raised at the end and main
+    calls kill_all_processes, which forcibly ends whatever is left.
 
-    Este arquivo não precisa ser alterado por robô: basta registrar os sistemas
-    no init_all_applications.
+    This file does not need changes per robot: just register the systems
+    in init_all_applications.
     """
     if apps.is_empty():
-        log.info("[CloseAllApplications] Nenhuma aplicação aberta.")
+        log.info("[CloseAllApplications] No applications open.")
         return
 
     errors: list[str] = []
 
     for name in reversed(list(apps.systems)):
         try:
-            log.info(f"[CloseAllApplications] Fechando sistema '{name}'...")
+            log.info(f"[CloseAllApplications] Closing system '{name}'...")
             apps.systems[name].context.close()
             del apps.systems[name]
         except Exception as e:
-            errors.append(f"sistema '{name}': {e}")
+            errors.append(f"system '{name}': {e}")
 
     if apps.browser is not None:
         try:
-            log.info("[CloseAllApplications] Fechando navegador...")
+            log.info("[CloseAllApplications] Closing browser...")
             apps.browser.close()
             apps.browser = None
         except Exception as e:
-            errors.append(f"navegador: {e}")
+            errors.append(f"browser: {e}")
 
-    # Só encerra o Playwright se todo o resto fechou: senão o kill_all_processes
-    # ainda precisa dele para encerrar os processos que sobraram.
+    # Only stop Playwright if everything else closed: otherwise kill_all_processes
+    # still needs it to end the processes that were left behind.
     if apps.playwright is not None and not errors:
         try:
-            log.info("[CloseAllApplications] Encerrando Playwright...")
+            log.info("[CloseAllApplications] Stopping Playwright...")
             apps.playwright.stop()
             apps.playwright = None
         except Exception as e:
             errors.append(f"playwright: {e}")
 
     if errors:
-        raise RuntimeError("Falha ao fechar: " + " | ".join(errors))
+        raise RuntimeError("Failed to close: " + " | ".join(errors))
 
-    log.info("[CloseAllApplications] Aplicações encerradas.")
+    log.info("[CloseAllApplications] Applications closed.")
