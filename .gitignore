@@ -1,0 +1,19 @@
+# Segredos / configuração local
+.env
+.env.*
+!.env.example
+
+# Perfil do navegador (sessões logadas, ex.: WhatsApp Web)
+Resources/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Saídas de execução
+logs/
+screenshots/
