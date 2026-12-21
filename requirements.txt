@@ -1,26 +1,26 @@
 # ============================================================================
-# Dependências do Python ReFramework
+# Python ReFramework dependencies
 #
-# Pré-requisitos do sistema (não instalados pelo pip):
-#   1. Python 3.10 ou superior (testado com 3.12).
-#   2. Navegador: os exemplos usam channel="msedge" (Edge já instalado no Windows).
-#      Para usar o Chromium do Playwright: playwright install chromium
-#   3. Driver ODBC para SQL Server (fila e logs no Azure SQL).
-#      Recomendado: "ODBC Driver 18 for SQL Server".
+# System prerequisites (not installed by pip):
+#   1. Python 3.10 or later (tested with 3.12).
+#   2. Browser: the examples use channel="msedge" (Edge is already installed on Windows).
+#      To use Playwright's Chromium instead: playwright install chromium
+#   3. ODBC driver for SQL Server (queue and logs on Azure SQL).
+#      Recommended: "ODBC Driver 18 for SQL Server".
 #
-# Instalação (a partir da raiz do projeto):
+# Installation (from the project root):
 #   python -m venv .venv
 #   .venv\Scripts\activate
 #   pip install -r requirements.txt
 #
-# Versões exatas, testadas com este framework (como o project.json do UiPath).
-# Para atualizar: altere a versão, teste e faça o commit.
+# Exact versions, tested with this framework (like UiPath's project.json).
+# To upgrade: change the version, test and commit.
 # ============================================================================
 
-# Bibliotecas de terceiros
+# Third-party libraries
 playwright==1.66.0
 pyodbc==5.5.0
 python-dotenv==1.2.4
 
-# Pacote local: fila e logs (modo editável; rodar o pip a partir da raiz do projeto)
+# Local package: queue and logs (editable mode; run pip from the project root)
 -e ../python_rpa_core
