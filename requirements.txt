@@ -21,7 +21,7 @@
 
 # The libraries (pinned release tags)
 python-rpa-core @ git+https://github.com/mcostaconrado/python_rpa_core.git@v1.1.0
-framework-core @ git+https://github.com/mcostaconrado/framework_core.git@v2.0.0
+framework-core @ git+https://github.com/mcostaconrado/python_framework_core.git@v2.0.0
 
 # Third-party libraries
 playwright==1.66.0
