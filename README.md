@@ -26,6 +26,11 @@ The engine is not copied here: it comes from two libraries, pinned in `requireme
 
 `main.py` only calls `run_performer`: there is nothing to change there.
 
+**A robot may have no Dispatcher** when other robots fill its queue (e.g. the WhatsApp Sender, fed through
+`whatsapp_sender_client`). Then delete `dispatcher.py`, or keep a demo that fills a `TEST_` queue under `tools/`.
+To queue items for such a service robot, use the client library it publishes (its message contract), not a
+hand-written payload.
+
 ## Run
 
 ```
