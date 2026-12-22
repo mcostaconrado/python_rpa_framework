@@ -1,5 +1,8 @@
 # Python ReFramework — review and hardening report
 
+> **Names:** this report describes v1. Since 22 Dec 2026 this folder is `python_rpa_framework`, the v1 Sender is
+> retired, and its replacement lives in `python_whatsapp_sender`. The names below are the ones used at the time.
+
 **Period:** 18–21 December 2026
 **Scope:** `Python_rpa_framework` (the framework) and `python_rpa_core` (the queue/log package it uses).
 `Python_WhatsApp_Sender` was not changed; it will be migrated later.

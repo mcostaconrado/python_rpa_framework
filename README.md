@@ -6,7 +6,7 @@ The engine is not copied here: it comes from two libraries, pinned in `requireme
 | Repository | Role |
 |---|---|
 | `python_rpa_core` | Work queue and database logs on Azure SQL |
-| `framework_core` | The engine: state machine, dispatcher loop, logging, settings, screenshots, close/kill, run summary |
+| `python_framework_core` | The engine (package `framework_core`): state machine, dispatcher loop, logging, settings, screenshots, close/kill, run summary |
 | this template | What a robot writes |
 
 ## New robot
@@ -55,4 +55,4 @@ In `python_rpa_core/sql/`: `create_queue_tables.sql` and `create_robot_logs.sql`
 ## History
 
 v1 (the engine inside this repository) is tag `v1.0.0`. The v1 review is in `docs/session-report-2026-12.md`;
-the v2 plan and report are in `framework_core/docs/v2-report.md`.
+the v2 plan and report are in `python_framework_core/docs/v2-report.md`.

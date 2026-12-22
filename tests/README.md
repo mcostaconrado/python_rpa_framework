@@ -1,6 +1,6 @@
 # Robot tests
 
-Only this robot's own logic is tested here. The engine is tested in `framework_core`
+Only this robot's own logic is tested here. The engine is tested in `python_framework_core`
 (state machine, dispatcher, logging, browser, database) and the queue in `python_rpa_core`.
 
 | Command (from the project root) | What runs |

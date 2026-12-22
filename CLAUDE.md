@@ -1,7 +1,7 @@
 # Python ReFramework: robot template (v2)
 
 Template for new robots (Python + Playwright), in the style of the UiPath ReFramework.
-The engine lives in the `framework_core` library and the queue/logs in `python_rpa_core` (`rpa_core`),
+The engine lives in the `python_framework_core` library (package `framework_core`) and the queue/logs in `python_rpa_core` (`rpa_core`),
 both pinned to release tags in `requirements.txt` (`requirements-local.txt` = editable sibling folders).
 
 ## ReFramework -> here
@@ -20,7 +20,7 @@ both pinned to release tags in `requirements.txt` (`requirements-local.txt` = ed
 ## Rules
 
 - **A robot changes only** `init_all_applications.py`, `process.py`, `end_process.py`, `dispatcher.py`
-  (`get_source_data` / `build_queue_item`), `.env.example` and `tests/`. Engine changes go to `framework_core`.
+  (`get_source_data` / `build_queue_item`), `.env.example` and `tests/`. Engine changes go to `python_framework_core`.
 - **No credentials in code.** Robot settings through `framework_core` helpers (`env_required`, `env_int`,
   `resolve_path`...); every new setting also goes into `.env.example` (placeholders start with `INSERT_HERE`).
 - **Don't record item statuses in `process()`**: the engine does it once. Return = success.
@@ -37,4 +37,4 @@ both pinned to release tags in `requirements.txt` (`requirements-local.txt` = ed
 ## History
 
 v1 = tag `v1.0.0` (engine inside this repo; review in `docs/session-report-2026-12.md`).
-v2 (Dec 2026): engine moved to `framework_core`; report in `framework_core/docs/v2-report.md`.
+v2 (Dec 2026): engine moved to `python_framework_core`; report in `python_framework_core/docs/v2-report.md`.
